@@ -1,8 +1,9 @@
 // KEPLER DRIFT: The Slingshot Survey — make.fun entry hand-in program (Node 22, stdlib only).
-// Copies the offline static browser game (game/ with 16 ES modules, procedural Canvas 2D
-// celestial rendering, Newtonian gravity slingshots, planetary surface rover exploration,
-// and WebAudio synthesis) plus its 4 live browser screenshots to /output, and generates
-// /output/dossier.json via the unchanged vendored make.fun library.
+// Copies the offline static browser game (game/ with 21 single-responsibility ES modules:
+// 3 playable survey vessels, 5 sectors, 27 sites with 3 hidden triangulatable vaults,
+// Newtonian gravity slingshots, directional ion slipstreams, autonomous recon probes,
+// full-bleed normal-mapped planetary surface rover surveys, dock-gated refit bay, and
+// WebAudio synthesis) plus 4 live browser screenshots to /output, writing /output/dossier.json.
 //
 // Play locally: `node serve.ts` -> http://localhost:8080
 // Build output: `mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts`

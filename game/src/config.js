@@ -1,161 +1,21 @@
-// Tunable simulation parameters, sector definitions, celestial cartography palette,
-// and vehicle specs for KEPLER DRIFT: The Slingshot Survey.
+// Tunable simulation parameters, sector definitions, palette, and vehicle specs.
 
-export const STEP = 1 / 60;
-export const VIEW = { width: 1280, height: 720 };
-export const GALAXY_RADIUS = 4600;
-
-export const PALETTE = {
-  voidDeep: '#070b17',
-  voidMid: '#0d1529',
-  panelBg: 'rgba(10, 16, 30, 0.86)',
-  panelSolid: '#0c1426',
-  panelBorder: 'rgba(232, 168, 73, 0.38)',
-  panelRule: 'rgba(242, 234, 216, 0.14)',
-  ivory: '#f2ead8',
-  ivoryMuted: '#b7b3a8',
-  brass: '#e8a849',
-  brassBright: '#ffd17a',
-  teal: '#3ec6c6',
-  tealGlow: '#7af0e8',
-  emerald: '#57cc99',
-  coral: '#e55934',
-  crimson: '#ff4d4d',
-  violet: '#a78bfa',
-  amber: '#f59e0b',
-};
+export const STEP = 1 / 60, VIEW = { width: 1280, height: 720 }, GALAXY_RADIUS = 4600;
+export const PALETTE = { voidDeep: '#060a16', voidMid: '#0d152a', panelBg: 'rgba(9,15,29,0.88)', panelSolid: '#0b1325', panelBorder: 'rgba(232,168,73,0.44)', panelRule: 'rgba(242,234,216,0.14)', ivory: '#f4ecd8', ivoryMuted: '#aeb3be', brass: '#e8a849', brassBright: '#ffd584', teal: '#3ec6c6', tealGlow: '#7af2ea', emerald: '#57cc99', coral: '#e85d38', crimson: '#ff4d58', violet: '#b392ff', amber: '#f59e0b' };
 
 export const SECTORS = [
-  {
-    id: 0,
-    code: 'I',
-    name: 'Aethel Reach',
-    subtitle: 'Home Waystation & Inner Moons',
-    minRadius: 0,
-    maxRadius: 1150,
-    rewardMult: 1.0,
-    hazardLevel: 1,
-    tint: '#233b63',
-    accent: '#57cc99',
-  },
-  {
-    id: 1,
-    code: 'II',
-    name: 'Amber Rift',
-    subtitle: 'Ringed Giants & Cryo Plumes',
-    minRadius: 1150,
-    maxRadius: 2100,
-    rewardMult: 1.45,
-    hazardLevel: 2,
-    tint: '#4a3122',
-    accent: '#e8a849',
-  },
-  {
-    id: 2,
-    code: 'III',
-    name: 'Cobalt Nebula',
-    subtitle: 'Ion Currents & Derelict Shoals',
-    minRadius: 2100,
-    maxRadius: 3050,
-    rewardMult: 1.9,
-    hazardLevel: 3,
-    tint: '#18374a',
-    accent: '#3ec6c6',
-  },
-  {
-    id: 3,
-    code: 'IV',
-    name: 'Cinder Verge',
-    subtitle: 'Binary Embers & Magma Forges',
-    minRadius: 3050,
-    maxRadius: 3900,
-    rewardMult: 2.45,
-    hazardLevel: 4,
-    tint: '#471f24',
-    accent: '#e55934',
-  },
-  {
-    id: 4,
-    code: 'V',
-    name: 'Abyssal Core',
-    subtitle: 'The Helios Heart Singularity',
-    minRadius: 3900,
-    maxRadius: 4600,
-    rewardMult: 3.2,
-    hazardLevel: 5,
-    tint: '#2d1c47',
-    accent: '#ffd17a',
-  },
-];
+  ['I', 'Aethel Reach', 'Home Waystation & Inner Moons', 0, 1150, 1.0, 1, '#1f3f6e', '#57cc99'],
+  ['II', 'Amber Rift', 'Ringed Giants & Slipstreams', 1150, 2100, 1.5, 2, '#6e431f', '#e8a849'],
+  ['III', 'Cobalt Nebula', 'Ion Currents & Forward Outpost', 2100, 3050, 2.0, 3, '#144c63', '#3ec6c6'],
+  ['IV', 'Cinder Verge', 'Binary Embers & Magma Forges', 3050, 3900, 2.6, 4, '#692128', '#e85d38'],
+  ['V', 'Abyssal Core', 'The Helios Heart Singularity', 3900, 4600, 3.5, 5, '#3d1f66', '#ffd584'],
+].map(([code, name, subtitle, minRadius, maxRadius, rewardMult, hazardLevel, tint, accent], id) => ({ id, code, name, subtitle, minRadius, maxRadius, rewardMult, hazardLevel, tint, accent }));
 
-export const SHIP_SPEC = {
-  maxFuel: 100,
-  maxHull: 100,
-  baseTimeLimit: 360,
-  thrustAccel: 340,
-  reverseAccel: 190,
-  turnSpeed: 3.7,
-  linearDrag: 0.14,
-  maxSpeed: 540,
-  fuelBurnRate: 7.4,
-  rcsBurnRate: 1.8,
-  scanRadius: 560,
-  scanCooldown: 1.4,
-  scanFuelCost: 2.5,
-  slingshotMinSpeed: 130,
-  slingshotFuelBase: 14,
-  slingshotResonanceGain: 0.45,
-  maxResonance: 3.0,
-  dockRadiusPadding: 84,
-  landRadiusPadding: 68,
-};
-
-export const ROVER_SPEC = {
-  arenaWidth: 1120,
-  arenaHeight: 620,
-  maxSpeed: 215,
-  accel: 540,
-  drag: 4.2,
-  maxOxygen: 100,
-  oxygenDrain: 2.6,
-  drillRange: 138,
-  drillRate: 58,
-  pingRadius: 340,
-};
-
+export const SHIP_SPEC = { maxFuel: 100, maxHull: 100, baseProbes: 4, baseTimeLimit: 360, thrustAccel: 350, reverseAccel: 205, turnSpeed: 3.8, linearDrag: 0.13, maxSpeed: 560, fuelBurnRate: 9.2, rcsBurnRate: 2.2, scanRadius: 560, scanCooldown: 1.35, scanFuelCost: 3, slingshotMinSpeed: 130, slingshotFuelBase: 16, slingshotResonanceGain: 0.45, maxResonance: 3, dockRadiusPadding: 88, landRadiusPadding: 72, chartGoalSites: 6 };
+export const ROVER_SPEC = { worldWidth: 1680, worldHeight: 1020, maxSpeed: 225, accel: 580, drag: 4.3, maxOxygen: 100, oxygenDrain: 3.1, drillRange: 148, drillRate: 56, pingRadius: 390 };
 export const GAME_MODES = [
-  {
-    id: 'expedition',
-    label: 'Expedition',
-    summary: 'Chart 6+ sites or reach Helios Heart, then return to Waystation Aethel.',
-    timeScale: 1.0,
-    fuelScale: 1.0,
-    hazardScale: 1.0,
-  },
-  {
-    id: 'ironman',
-    label: 'Deep Core Run',
-    summary: 'Tighter fuel & oxygen budget; 1.5x cartographic score multiplier.',
-    timeScale: 0.78,
-    fuelScale: 0.82,
-    hazardScale: 1.25,
-  },
-  {
-    id: 'free',
-    label: 'Free Charting',
-    summary: 'Extended oxygen clock to survey every world and relic at your pace.',
-    timeScale: 2.4,
-    fuelScale: 1.35,
-    hazardScale: 0.75,
-  },
+  { id: 'expedition', label: 'Expedition', summary: 'Chart 6+ sites or Helios Heart, then dock home.', timeScale: 1, fuelScale: 1, hazardScale: 1 },
+  { id: 'ironman', label: 'Deep Core Run', summary: 'Tighter fuel & O2 budget; 1.5x score multiplier.', timeScale: 0.78, fuelScale: 0.84, hazardScale: 1.25 },
+  { id: 'free', label: 'Free Charting', summary: 'Extended O2 clock to explore every sector & relic.', timeScale: 2.4, fuelScale: 1.35, hazardScale: 0.75 },
 ];
-
-export const SCREEN = {
-  TITLE: 'title',
-  SPACE: 'space',
-  SURFACE: 'surface',
-  STARMAP: 'starmap',
-  REFIT: 'refit',
-  CODEX: 'codex',
-  COMPLETE: 'complete',
-};
+export const SCREEN = { TITLE: 'title', SPACE: 'space', SURFACE: 'surface', STARMAP: 'starmap', REFIT: 'refit', CODEX: 'codex', COMPLETE: 'complete' };

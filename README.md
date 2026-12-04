@@ -8,10 +8,11 @@ An original browser space exploration game built for the [make.fun Best Space Ex
 
 ## Core Gameplay
 
-- **Periapsis Gravity Slingshots**: Real inverse-square gravity wells and a live curved trajectory predictor reward skimming close past planets and ringed giants to harvest propellant fuel and build a Resonance Multiplier (up to 3.6x).
-- **Active Resonance Scanning**: Fire expanding sonar pulses (`Space` / Right-Click) that return live echo waves from uncharted worlds, derelict buoys, and anomalies across 5 concentric sectors (24 named celestial sites, 12 procedural biome archetypes, 18 anomalies).
-- **Planetary Surface Rover Expeditions**: Orbit any landable world and press `E` to deploy the six-wheeled **Aegis Survey Rover** onto procedurally contoured planetary terrain — dodge erupting cryo/thermal vents, fire the core-drill laser to extract fuel ice, hull alloy, scientific specimens, and 12 ship-altering relics, then return to the lander pad.
-- **Ship Refit Bay, Star Atlas & Codex**: Dock at Waystation Aethel or Cobalt Outpost (`U` / `E`) to refuel, repair, install 6 multi-tier upgrades, plot waypoints on the interactive 5-sector Star Atlas (`Tab`), track 12 relics and 16 medals in the Field Codex (`L`), and choose between Expedition, Deep Core Run, and Free Charting modes.
+- **3 Playable Survey Vessels & 3 Charter Modes**: Pilot `ISV Meridian-IV` (balanced astrolabe cartographer), `RSV Halcyon-Dart` (high-velocity slingshot skimmer), or `HSV Borealis-Ark` (heavy deep-core survey lab) across Expedition, Deep Core Run, and Free Charting modes.
+- **Gravity Slingshots & Ion Slipstream Currents**: Real inverse-square gravity wells, a live curved trajectory predictor, and directional zero-fuel cosmic slipstreams reward skimming close past ringed giants and binary stars to harvest propellant and stack Resonance Multipliers up to 3.8x.
+- **Answering Resonance Scans, Triangulated Vaults & Recon Probes (`Space` / `Q`)**: Fire radial sonar sweeps with live planet echo rings and telemetry lock beams across 5 sectors (27 named sites, 12 biomes, 20 anomalies). Scanning key worlds triangulates 3 hidden deep-space vaults, and autonomous recon probes remotely chart scorching stars and the Helios Heart singularity.
+- **Full-Bleed Planetary Surface Rover Expeditions (`E`)**: Deploy the six-wheeled **Aegis Survey Rover** onto high-resolution normal-shaded planetary plateaus with recessed craters, topographic contours, iconic landmarks, and erupting cryo/thermal vents. Core-drill fuel ice, hull alloy, scientific cores, and 12 ship-altering relics, then drive back to the Lander Pad to bank your haul before rover O2 expires.
+- **Dock-Gated Refit Bay, Star Atlas & Codex (`U` / `Tab` / `L`)**: Dock at Waystation Aethel (Sector I) or Cobalt Outpost (Sector III) to refuel, repair, restock recon probes, and install 6 multi-tier upgrades (18 tiers), plot waypoints on the interactive Star Atlas, and track 12 relics and 16 medals in the Field Codex.
 
 ## Play Locally
 

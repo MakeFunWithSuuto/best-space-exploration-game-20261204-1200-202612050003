@@ -1,550 +1,236 @@
-// Procedural planet biome textures (cached offscreen canvases), tilted rings,
-// orbital waystations, the ISV Meridian-IV survey ship, and the Aegis surface rover.
+// Procedural planet biome textures, tilted rings, Helios Heart singularity, waystations,
+// 3 playable ship class silhouettes (1.5x hero scale), Aegis rover, and Lander pad.
 
 import { BIOME_ARCHETYPES } from './catalog.js';
-import { createRng, fbm2D, randRange } from './random.js';
+import { fbm2D } from './random.js';
 
 const planetSpriteCache = new Map();
 
-export function getPlanetSprite(site) {
-  if (planetSpriteCache.has(site.id)) return planetSpriteCache.get(site.id);
+function circ(ctx, x, y, r, fill, stroke, lw = 1.5) {
+  ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2);
+  if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+  if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = lw; ctx.stroke(); }
+}
 
-  const pad = 28;
-  const size = Math.ceil((site.radius + pad) * 2);
-  const canvas = document.createElement('canvas');
-  canvas.width = size;
-  canvas.height = size;
-  const ctx = canvas.getContext('2d');
-  const cx = size * 0.5;
-  const cy = size * 0.5;
-  const r = site.radius;
+export function getPlanetSprite(site) {
+  const cacheKey = `${site.id}:${site.seed}`;
+  if (planetSpriteCache.has(cacheKey)) return planetSpriteCache.get(cacheKey);
+  const pad = site.biome === 'abyssal_core' || site.biome === 'binary_ember' ? 42 : 28;
+  const size = Math.ceil((site.radius + pad) * 2), canvas = document.createElement('canvas');
+  canvas.width = size; canvas.height = size;
+  const ctx = canvas.getContext('2d'), cx = size * 0.5, cy = size * 0.5, r = site.radius;
   const arch = BIOME_ARCHETYPES[site.biome] || BIOME_ARCHETYPES.terran;
 
-  // Outer atmospheric scattering halo.
-  const halo = ctx.createRadialGradient(cx - r * 0.2, cy - r * 0.2, r * 0.72, cx, cy, r + pad * 0.85);
-  halo.addColorStop(0, arch.atmoColor);
-  halo.addColorStop(0.65, arch.atmoColor.replace(/[\d.]+\)$/, '0.09)'));
-  halo.addColorStop(1, 'rgba(0,0,0,0)');
-  ctx.fillStyle = halo;
-  ctx.beginPath();
-  ctx.arc(cx, cy, r + pad * 0.85, 0, Math.PI * 2);
-  ctx.fill();
+  const halo = ctx.createRadialGradient(cx - r * 0.18, cy - r * 0.18, r * 0.7, cx, cy, r + pad * 0.9);
+  halo.addColorStop(0, arch.atmoColor); halo.addColorStop(0.6, arch.atmoColor.replace(/[\d.]+\)$/, '0.11)')); halo.addColorStop(1, 'rgba(0,0,0,0)');
+  circ(ctx, cx, cy, r + pad * 0.9, halo);
 
-  if (site.biome === 'waystation') {
-    drawWaystationSprite(ctx, cx, cy, r);
-    planetSpriteCache.set(site.id, canvas);
-    return canvas;
-  }
+  if (site.biome === 'waystation') { drawWaystationSprite(ctx, cx, cy, r); planetSpriteCache.set(cacheKey, canvas); return canvas; }
+  if (site.biome === 'abyssal_core') { drawSingularitySprite(ctx, cx, cy, r); planetSpriteCache.set(cacheKey, canvas); return canvas; }
 
-  if (site.biome === 'abyssal_core') {
-    drawSingularitySprite(ctx, cx, cy, r);
-    planetSpriteCache.set(site.id, canvas);
-    return canvas;
-  }
-
-  // Pixel-shaded planetary sphere with biome-specific surface relief & directional sun lighting.
-  const img = ctx.createImageData(size, size);
-  const data = img.data;
-  const lx = -0.58;
-  const ly = -0.46;
-  const lz = 0.67;
-
-  const baseRgb = hexToRgb(arch.baseColor);
-  const detailRgb = hexToRgb(arch.detailColor);
-  const seed = site.seed;
-
+  const img = ctx.createImageData(size, size), d = img.data;
+  const [br, bg, bb] = hexToRgb(arch.baseColor), [dr, dg, db] = hexToRgb(arch.detailColor), seed = site.seed;
   for (let py = Math.max(0, Math.floor(cy - r - 1)); py <= Math.min(size - 1, Math.ceil(cy + r + 1)); py += 1) {
     for (let px = Math.max(0, Math.floor(cx - r - 1)); px <= Math.min(size - 1, Math.ceil(cx + r + 1)); px += 1) {
-      const dx = (px - cx) / r;
-      const dy = (py - cy) / r;
-      const d2 = dx * dx + dy * dy;
+      const dx = (px - cx) / r, dy = (py - cy) / r, d2 = dx * dx + dy * dy;
       if (d2 > 1) continue;
-
-      const dz = Math.sqrt(1 - d2);
-      const ndotl = Math.max(0, dx * lx + dy * ly + dz * lz);
-      const rim = Math.pow(1 - dz, 2.3);
-      const shade = site.biome === 'binary_ember' ? 0.92 + 0.25 * ndotl : 0.16 + 0.88 * Math.pow(ndotl, 0.85);
-
-      let cr = baseRgb[0];
-      let cg = baseRgb[1];
-      let cb = baseRgb[2];
-
+      const dz = Math.sqrt(1 - d2), ndotl = Math.max(0, dx * -0.58 + dy * -0.46 + dz * 0.67);
+      const rim = (1 - dz) ** 2.3, shade = site.biome === 'binary_ember' ? 0.94 + 0.28 * ndotl : 0.16 + 0.9 * ndotl ** 0.82;
+      let cr = br, cg = bg, cb = bb;
+      const idx = (py * size + px) * 4;
       if (site.biome === 'saffron_giant' || site.biome === 'cobalt_giant') {
-        const swirl = fbm2D(dx * 2.4 + 3, dy * 6.5 + 3, seed, 4);
-        const band = 0.5 + 0.5 * Math.sin(dy * 13.5 + swirl * 3.8);
-        const mix = band * 0.78 + swirl * 0.22;
-        cr = baseRgb[0] + (detailRgb[0] - baseRgb[0]) * mix;
-        cg = baseRgb[1] + (detailRgb[1] - baseRgb[1]) * mix;
-        cb = baseRgb[2] + (detailRgb[2] - baseRgb[2]) * mix;
+        const sw = fbm2D(dx * 2.5 + 3, dy * 6.8 + 3, seed, 4), m = (0.5 + 0.5 * Math.sin(dy * 14 + sw * 4)) * 0.78 + sw * 0.22;
+        cr += (dr - cr) * m; cg += (dg - cg) * m; cb += (db - cb) * m;
       } else if (site.biome === 'obsidian_forge') {
-        const n = fbm2D(dx * 3.6 + 5, dy * 3.6 + 5, seed, 4);
-        const crack = Math.abs(n - 0.5);
-        if (crack < 0.055) {
-          const glow = 1 - crack / 0.055;
-          cr = detailRgb[0] + 40 * glow;
-          cg = detailRgb[1] + 95 * glow;
-          cb = detailRgb[2] + 25 * glow;
-          // Molten veins self-illuminate on the night side.
-          const idx = (py * size + px) * 4;
-          data[idx] = Math.min(255, cr);
-          data[idx + 1] = Math.min(255, cg);
-          data[idx + 2] = Math.min(255, cb);
-          data[idx + 3] = 255;
-          continue;
-        }
-        const rock = 0.65 + n * 0.5;
-        cr *= rock;
-        cg *= rock;
-        cb *= rock;
+        const n = fbm2D(dx * 3.6 + 5, dy * 3.6 + 5, seed, 4), ck = Math.abs(n - 0.5);
+        if (ck < 0.058) { const g = 1 - ck / 0.058; d[idx] = Math.min(255, dr + 45 * g); d[idx + 1] = Math.min(255, dg + 100 * g); d[idx + 2] = Math.min(255, db + 30 * g); d[idx + 3] = 255; continue; }
+        const rk = 0.66 + n * 0.48; cr *= rk; cg *= rk; cb *= rk;
       } else if (site.biome === 'cryo_moon') {
-        const n = fbm2D(dx * 3.4 + 2, dy * 3.4 + 2, seed, 4);
-        const fissure = Math.abs(fbm2D(dx * 5.2 + 9, dy * 5.2 + 9, seed + 41, 3) - 0.5);
-        const mix = n > 0.48 ? 0.68 : 0.25;
-        cr = baseRgb[0] + (detailRgb[0] - baseRgb[0]) * mix;
-        cg = baseRgb[1] + (detailRgb[1] - baseRgb[1]) * mix;
-        cb = baseRgb[2] + (detailRgb[2] - baseRgb[2]) * mix;
-        if (fissure < 0.038) {
-          cr = 44;
-          cg = 186;
-          cb = 214;
-        }
+        const m = fbm2D(dx * 3.4 + 2, dy * 3.4 + 2, seed, 4) > 0.48 ? 0.7 : 0.25;
+        cr += (dr - cr) * m; cg += (dg - cg) * m; cb += (db - cb) * m;
+        if (Math.abs(fbm2D(dx * 5.4 + 9, dy * 5.4 + 9, seed + 41, 3) - 0.5) < 0.04) { cr = 46; cg = 194; cb = 224; }
       } else if (site.biome === 'biolum_mire') {
         const n = fbm2D(dx * 4.1 + 7, dy * 4.1 + 7, seed, 4);
-        if (n > 0.61) {
-          const glow = (n - 0.61) / 0.39;
-          const idx = (py * size + px) * 4;
-          data[idx] = Math.min(255, baseRgb[0] * shade + detailRgb[0] * (0.45 + glow * 0.65));
-          data[idx + 1] = Math.min(255, baseRgb[1] * shade + detailRgb[1] * (0.45 + glow * 0.65));
-          data[idx + 2] = Math.min(255, baseRgb[2] * shade + detailRgb[2] * (0.5 + glow * 0.6));
-          data[idx + 3] = 255;
-          continue;
-        }
+        if (n > 0.6) { const g = (n - 0.6) / 0.4; d[idx] = Math.min(255, cr * shade + dr * (0.45 + g * 0.65)); d[idx + 1] = Math.min(255, cg * shade + dg * (0.45 + g * 0.65)); d[idx + 2] = Math.min(255, cb * shade + db * (0.5 + g * 0.6)); d[idx + 3] = 255; continue; }
       } else if (site.biome === 'binary_ember') {
-        const gran = fbm2D(dx * 5.5 + 1, dy * 5.5 + 1, seed, 3);
-        cr = baseRgb[0] * (0.85 + gran * 0.22);
-        cg = detailRgb[1] + (baseRgb[1] - detailRgb[1]) * gran;
-        cb = detailRgb[2] + (baseRgb[2] - detailRgb[2]) * gran * 0.8;
+        const gr = fbm2D(dx * 5.6 + 1, dy * 5.6 + 1, seed, 3);
+        cr *= 0.88 + gr * 0.24; cg = dg + (cg - dg) * gr; cb = db + (cb - db) * gr * 0.85;
       } else {
-        const elev = fbm2D(dx * 2.8 + 4, dy * 2.8 + 4, seed, 4);
-        const land = elev > 0.51;
-        const mix = land ? 0.82 : 0.14;
-        cr = baseRgb[0] + (detailRgb[0] - baseRgb[0]) * mix;
-        cg = baseRgb[1] + (detailRgb[1] - baseRgb[1]) * mix;
-        cb = baseRgb[2] + (detailRgb[2] - baseRgb[2]) * mix;
-        // Polar snow caps on terran & verdant worlds.
-        if ((site.biome === 'terran' || site.biome === 'verdant_canopy') && Math.abs(dy) > 0.78) {
-          cr = 232;
-          cg = 240;
-          cb = 248;
-        }
-        // Subtle cloud wisps.
+        const m = fbm2D(dx * 2.8 + 4, dy * 2.8 + 4, seed, 4) > 0.51 ? 0.82 : 0.14;
+        cr += (dr - cr) * m; cg += (dg - cg) * m; cb += (db - cb) * m;
         if (site.biome === 'terran' || site.biome === 'verdant_canopy') {
-          const cloud = fbm2D(dx * 3.8 + 14, dy * 5.2 + 14, seed + 88, 3);
-          if (cloud > 0.63) {
-            const cw = Math.min(0.68, (cloud - 0.63) * 2.5);
-            cr = cr * (1 - cw) + 245 * cw;
-            cg = cg * (1 - cw) + 248 * cw;
-            cb = cb * (1 - cw) + 252 * cw;
-          }
+          if (Math.abs(dy) > 0.78) { cr = 232; cg = 240; cb = 248; }
+          const cl = fbm2D(dx * 3.8 + 14, dy * 5.2 + 14, seed + 88, 3);
+          if (cl > 0.63) { const cw = Math.min(0.68, (cl - 0.63) * 2.5); cr += (245 - cr) * cw; cg += (248 - cg) * cw; cb += (252 - cb) * cw; }
         }
       }
-
-      const idx = (py * size + px) * 4;
-      const rimBoost = rim * (0.28 + 0.55 * ndotl);
-      data[idx] = Math.min(255, cr * shade + detailRgb[0] * rimBoost);
-      data[idx + 1] = Math.min(255, cg * shade + detailRgb[1] * rimBoost);
-      data[idx + 2] = Math.min(255, cb * shade + detailRgb[2] * rimBoost);
-      data[idx + 3] = 255;
+      const rb = rim * (0.3 + 0.58 * ndotl);
+      d[idx] = Math.min(255, cr * shade + dr * rb); d[idx + 1] = Math.min(255, cg * shade + dg * rb); d[idx + 2] = Math.min(255, cb * shade + db * rb); d[idx + 3] = 255;
     }
   }
 
-  // Composite shaded sphere onto canvas (keeping outer halo behind).
-  const sphereCanvas = document.createElement('canvas');
-  sphereCanvas.width = size;
-  sphereCanvas.height = size;
-  sphereCanvas.getContext('2d').putImageData(img, 0, 0);
-  ctx.drawImage(sphereCanvas, 0, 0);
+  const sc = document.createElement('canvas'); sc.width = size; sc.height = size;
+  sc.getContext('2d').putImageData(img, 0, 0); ctx.drawImage(sc, 0, 0);
 
-  // Add subtle crater rings or bronze monolith bands on shattered relics / deserts.
   if (site.biome === 'shattered_relic') {
-    ctx.save();
-    ctx.strokeStyle = 'rgba(255, 209, 122, 0.85)';
-    ctx.lineWidth = 2.2;
-    ctx.beginPath();
-    ctx.arc(cx, cy, r * 0.72, -0.8, 1.5);
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.arc(cx, cy, r * 0.44, 1.1, 3.6);
-    ctx.stroke();
-    ctx.restore();
+    ctx.strokeStyle = 'rgba(255,213,132,0.9)'; ctx.lineWidth = 2.4;
+    ctx.beginPath(); ctx.arc(cx, cy, r * 0.72, -0.8, 1.5); ctx.stroke();
+    ctx.beginPath(); ctx.arc(cx, cy, r * 0.44, 1.1, 3.6); ctx.stroke();
+  } else if (site.biome === 'binary_ember') {
+    ctx.strokeStyle = 'rgba(255,210,120,0.72)'; ctx.lineWidth = 2.6;
+    for (let k = 0; k < 4; k += 1) { const a = k * 1.57 + 0.4; ctx.beginPath(); ctx.arc(cx + Math.cos(a) * r * 0.9, cy + Math.sin(a) * r * 0.9, r * 0.24, a - 1.1, a + 1.1); ctx.stroke(); }
   }
-
-  planetSpriteCache.set(site.id, canvas);
+  planetSpriteCache.set(cacheKey, canvas);
   return canvas;
 }
 
 function drawWaystationSprite(ctx, cx, cy, r) {
-  ctx.save();
-  ctx.translate(cx, cy);
-  // Outer brass astrolabe docking ring.
-  ctx.strokeStyle = '#e8a849';
-  ctx.lineWidth = 4.5;
-  ctx.beginPath();
-  ctx.arc(0, 0, r * 0.88, 0, Math.PI * 2);
-  ctx.stroke();
-
-  ctx.strokeStyle = '#6f87a6';
-  ctx.lineWidth = 2.5;
-  ctx.beginPath();
-  ctx.arc(0, 0, r * 0.58, 0, Math.PI * 2);
-  ctx.stroke();
-
-  // Four radial docking spokes & solar arrays.
+  ctx.save(); ctx.translate(cx, cy);
+  circ(ctx, 0, 0, r * 0.88, null, '#e8a849', 4.8);
+  circ(ctx, 0, 0, r * 0.58, null, '#738dad', 2.6);
   for (let i = 0; i < 4; i += 1) {
-    ctx.save();
-    ctx.rotate((i * Math.PI) / 2 + Math.PI / 4);
-    ctx.fillStyle = '#2d4059';
-    ctx.fillRect(-4, -r * 0.94, 8, r * 1.88);
-    ctx.fillStyle = '#3ec6c6';
-    ctx.fillRect(-9, -r * 0.82, 18, 6);
-    ctx.fillRect(-9, r * 0.76, 18, 6);
+    ctx.save(); ctx.rotate((i * Math.PI) / 2 + Math.PI / 4);
+    ctx.fillStyle = '#2a3d57'; ctx.fillRect(-4, -r * 0.94, 8, r * 1.88);
+    ctx.fillStyle = '#3ec6c6'; ctx.fillRect(-9, -r * 0.82, 18, 6); ctx.fillRect(-9, r * 0.76, 18, 6);
     ctx.restore();
   }
-
-  // Central beacon dome.
   const core = ctx.createRadialGradient(-4, -4, 2, 0, 0, r * 0.36);
-  core.addColorStop(0, '#fff4d2');
-  core.addColorStop(0.55, '#e8a849');
-  core.addColorStop(1, '#31425a');
-  ctx.fillStyle = core;
-  ctx.beginPath();
-  ctx.arc(0, 0, r * 0.34, 0, Math.PI * 2);
-  ctx.fill();
+  core.addColorStop(0, '#fff4d2'); core.addColorStop(0.55, '#e8a849'); core.addColorStop(1, '#31425a');
+  circ(ctx, 0, 0, r * 0.34, core);
   ctx.restore();
 }
 
 function drawSingularitySprite(ctx, cx, cy, r) {
-  ctx.save();
-  ctx.translate(cx, cy);
-  // Glowing golden photon sphere & accretion halo.
-  const acc = ctx.createRadialGradient(0, 0, r * 0.52, 0, 0, r * 1.18);
-  acc.addColorStop(0, '#04050b');
-  acc.addColorStop(0.54, '#05060d');
-  acc.addColorStop(0.64, '#ffd17a');
-  acc.addColorStop(0.76, '#e55934');
-  acc.addColorStop(0.9, 'rgba(167, 139, 250, 0.45)');
-  acc.addColorStop(1, 'rgba(0,0,0,0)');
-  ctx.fillStyle = acc;
-  ctx.beginPath();
-  ctx.arc(0, 0, r * 1.18, 0, Math.PI * 2);
-  ctx.fill();
-
-  // Event horizon core.
-  ctx.fillStyle = '#03040a';
-  ctx.beginPath();
-  ctx.arc(0, 0, r * 0.56, 0, Math.PI * 2);
-  ctx.fill();
-
-  // Crisp photon ring.
-  ctx.strokeStyle = '#fff0c2';
-  ctx.lineWidth = 2.6;
-  ctx.beginPath();
-  ctx.arc(0, 0, r * 0.59, 0, Math.PI * 2);
-  ctx.stroke();
+  ctx.save(); ctx.translate(cx, cy);
+  const acc = ctx.createRadialGradient(0, 0, r * 0.48, 0, 0, r * 1.32);
+  acc.addColorStop(0, '#020308'); acc.addColorStop(0.45, '#04050c'); acc.addColorStop(0.56, '#fff0c4');
+  acc.addColorStop(0.64, '#ffd584'); acc.addColorStop(0.75, '#e85d38'); acc.addColorStop(0.88, 'rgba(179,146,255,0.52)'); acc.addColorStop(1, 'rgba(0,0,0,0)');
+  circ(ctx, 0, 0, r * 1.32, acc);
+  ctx.strokeStyle = 'rgba(255,224,152,0.78)'; ctx.lineWidth = 4.2; ctx.beginPath(); ctx.arc(0, 0, r * 0.76, -Math.PI * 0.88, -Math.PI * 0.12); ctx.stroke();
+  ctx.strokeStyle = 'rgba(232,93,56,0.55)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(0, 0, r * 0.84, Math.PI * 0.12, Math.PI * 0.88); ctx.stroke();
+  circ(ctx, 0, 0, r * 0.55, '#020308');
+  circ(ctx, 0, 0, r * 0.57, null, '#fff5d4', 2.8);
   ctx.restore();
 }
 
 export function drawPlanetRings(ctx, site, frontHalf) {
   if (!site.rings) return;
-  ctx.save();
-  ctx.translate(site.x, site.y);
-  ctx.rotate(site.ringTilt);
-  ctx.scale(1, 0.32);
-
-  const startAngle = frontHalf ? 0 : Math.PI;
-  const endAngle = frontHalf ? Math.PI : Math.PI * 2;
-  const inner = site.radius * 1.28;
-  const outer = site.radius * 2.02;
-
+  ctx.save(); ctx.translate(site.x, site.y); ctx.rotate(site.ringTilt); ctx.scale(1, 0.32);
+  const a0 = frontHalf ? 0 : Math.PI, a1 = frontHalf ? Math.PI : Math.PI * 2, inner = site.radius * 1.26, outer = site.radius * 2.08;
   const bands = site.biome === 'abyssal_core'
-    ? [
-        { r: inner, w: 12, color: 'rgba(255, 209, 122, 0.72)' },
-        { r: inner + 16, w: 14, color: 'rgba(229, 89, 52, 0.52)' },
-        { r: inner + 36, w: 9, color: 'rgba(167, 139, 250, 0.45)' },
-      ]
+    ? [[inner, 14, 'rgba(255,226,150,0.84)'], [inner + 18, 16, 'rgba(232,93,56,0.62)'], [inner + 40, 11, 'rgba(179,146,255,0.52)']]
     : site.biome === 'cobalt_giant'
-      ? [
-          { r: inner, w: 10, color: 'rgba(122, 240, 232, 0.52)' },
-          { r: inner + 14, w: 14, color: 'rgba(84, 158, 214, 0.36)' },
-          { r: outer - 8, w: 6, color: 'rgba(242, 234, 216, 0.42)' },
-        ]
-      : [
-          { r: inner, w: 11, color: 'rgba(242, 211, 153, 0.62)' },
-          { r: inner + 15, w: 16, color: 'rgba(214, 154, 82, 0.42)' },
-          { r: outer - 8, w: 7, color: 'rgba(242, 234, 216, 0.35)' },
-        ];
-
-  for (const b of bands) {
-    ctx.strokeStyle = b.color;
-    ctx.lineWidth = b.w;
-    ctx.beginPath();
-    ctx.arc(0, 0, b.r, startAngle, endAngle);
-    ctx.stroke();
-  }
+      ? [[inner, 11, 'rgba(122,242,234,0.56)'], [inner + 15, 14, 'rgba(84,158,214,0.4)'], [outer - 8, 7, 'rgba(244,236,216,0.44)']]
+      : [[inner, 12, 'rgba(245,217,161,0.68)'], [inner + 16, 16, 'rgba(214,154,82,0.46)'], [outer - 8, 7, 'rgba(244,236,216,0.38)']];
+  for (const [r, w, col] of bands) { ctx.strokeStyle = col; ctx.lineWidth = w; ctx.beginPath(); ctx.arc(0, 0, r, a0, a1); ctx.stroke(); }
   ctx.restore();
 }
 
-// Distinctive twin-outrigger survey vessel: ISV Meridian-IV.
-export function drawSurveyShip(ctx, ship, time) {
-  ctx.save();
-  ctx.translate(ship.x, ship.y);
-  ctx.rotate(ship.angle);
+export function drawSurveyShip(ctx, ship, shipClass, time) {
+  const accent = (shipClass && shipClass.accent) || '#3ec6c6', trim = (shipClass && shipClass.trim) || '#e8a849', cid = (shipClass && shipClass.id) || 'meridian';
+  const speed = Math.hypot(ship.vx, ship.vy);
+  if (speed > 65) {
+    const va = Math.atan2(ship.vy, ship.vx);
+    if (Math.abs(Math.atan2(Math.sin(va - ship.angle), Math.cos(va - ship.angle))) > 0.14) {
+      const len = Math.min(72, 30 + speed * 0.12);
+      ctx.save(); ctx.translate(ship.x, ship.y); ctx.rotate(va);
+      ctx.strokeStyle = 'rgba(255,213,132,0.62)'; ctx.lineWidth = 1.8; ctx.setLineDash([4, 4]);
+      ctx.beginPath(); ctx.moveTo(26, 0); ctx.lineTo(len, 0); ctx.stroke(); ctx.setLineDash([]);
+      ctx.fillStyle = '#ffd584'; ctx.beginPath(); ctx.moveTo(len + 6, 0); ctx.lineTo(len - 2, -4); ctx.lineTo(len - 2, 4); ctx.closePath(); ctx.fill();
+      ctx.restore();
+    }
+  }
 
-  // Main ion thruster plume.
+  ctx.save(); ctx.translate(ship.x, ship.y); ctx.rotate(ship.angle); ctx.scale(1.5, 1.5);
+  const aura = ctx.createRadialGradient(-8, 0, 2, -4, 0, 32);
+  aura.addColorStop(0, ship.thrusting ? 'rgba(122,242,234,0.34)' : 'rgba(232,168,73,0.16)'); aura.addColorStop(1, 'rgba(0,0,0,0)');
+  circ(ctx, -4, 0, 32, aura);
+
   if (ship.thrusting) {
-    const flicker = 0.85 + Math.sin(time * 52) * 0.18;
-    const len = 34 * flicker;
-    const grad = ctx.createLinearGradient(-15, 0, -15 - len, 0);
-    grad.addColorStop(0, '#ffffff');
-    grad.addColorStop(0.28, '#7af0e8');
-    grad.addColorStop(0.7, 'rgba(62, 198, 198, 0.55)');
-    grad.addColorStop(1, 'rgba(62, 198, 198, 0)');
-    ctx.fillStyle = grad;
-    ctx.beginPath();
-    ctx.moveTo(-14, -5.5);
-    ctx.lineTo(-15 - len, 0);
-    ctx.lineTo(-14, 5.5);
-    ctx.closePath();
-    ctx.fill();
+    const len = 38 * (0.88 + Math.sin(time * 54) * 0.16), g = ctx.createLinearGradient(-15, 0, -15 - len, 0);
+    g.addColorStop(0, '#ffffff'); g.addColorStop(0.26, '#7af2ea'); g.addColorStop(0.68, 'rgba(62,198,198,0.58)'); g.addColorStop(1, 'rgba(62,198,198,0)');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(-14, -6.2); ctx.lineTo(-15 - len, 0); ctx.lineTo(-14, 6.2); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,0.9)'; ctx.beginPath(); ctx.moveTo(-14, -2.8); ctx.lineTo(-15 - len * 0.48, 0); ctx.lineTo(-14, 2.8); ctx.closePath(); ctx.fill();
   }
-
-  // Visible RCS puff jets when turning or braking.
   if (ship.rcsState !== 0 || ship.braking) {
-    ctx.fillStyle = 'rgba(242, 234, 216, 0.72)';
-    if (ship.rcsState < 0 || ship.braking) {
-      ctx.beginPath();
-      ctx.moveTo(9, 7);
-      ctx.lineTo(13, 18);
-      ctx.lineTo(5, 11);
-      ctx.closePath();
-      ctx.fill();
-    }
-    if (ship.rcsState > 0 || ship.braking) {
-      ctx.beginPath();
-      ctx.moveTo(9, -7);
-      ctx.lineTo(13, -18);
-      ctx.lineTo(5, -11);
-      ctx.closePath();
-      ctx.fill();
-    }
+    ctx.fillStyle = 'rgba(255,242,210,0.85)';
+    if (ship.rcsState < 0 || ship.braking) { ctx.beginPath(); ctx.moveTo(10, 8); ctx.lineTo(15, 21); ctx.lineTo(5, 12); ctx.closePath(); ctx.fill(); }
+    if (ship.rcsState > 0 || ship.braking) { ctx.beginPath(); ctx.moveTo(10, -8); ctx.lineTo(15, -21); ctx.lineTo(5, -12); ctx.closePath(); ctx.fill(); }
   }
 
-  // Twin ceramic outrigger booms with brass tips (unmistakable silhouette!).
-  ctx.fillStyle = '#d9cfb8';
-  ctx.strokeStyle = '#141e33';
-  ctx.lineWidth = 1.6;
-  ctx.beginPath();
-  ctx.moveTo(15, -11);
-  ctx.lineTo(-11, -15);
-  ctx.lineTo(-16, -9);
-  ctx.lineTo(-3, -6);
-  ctx.closePath();
-  ctx.fill();
-  ctx.stroke();
-
-  ctx.beginPath();
-  ctx.moveTo(15, 11);
-  ctx.lineTo(-11, 15);
-  ctx.lineTo(-16, 9);
-  ctx.lineTo(-3, 6);
-  ctx.closePath();
-  ctx.fill();
-  ctx.stroke();
-
-  // Brass solar-trim accents on wings.
-  ctx.fillStyle = '#e8a849';
-  ctx.fillRect(-10, -13.5, 11, 3);
-  ctx.fillRect(-10, 10.5, 11, 3);
-
-  // Central survey fuselage.
-  ctx.fillStyle = '#f2ead8';
-  ctx.beginPath();
-  ctx.moveTo(22, 0);
-  ctx.lineTo(6, -7.5);
-  ctx.lineTo(-14, -6.5);
-  ctx.lineTo(-17, 0);
-  ctx.lineTo(-14, 6.5);
-  ctx.lineTo(6, 7.5);
-  ctx.closePath();
-  ctx.fill();
-  ctx.stroke();
-
-  // Forward cockpit canopy (cerulean glass).
-  ctx.fillStyle = '#3ec6c6';
-  ctx.beginPath();
-  ctx.ellipse(7, 0, 6.2, 3.6, 0, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = 'rgba(255,255,255,0.65)';
-  ctx.beginPath();
-  ctx.ellipse(8.5, -1, 2.2, 1.1, 0, 0, Math.PI * 2);
-  ctx.fill();
-
-  // Dorsal brass spectroscope dish.
-  ctx.strokeStyle = '#ffd17a';
-  ctx.lineWidth = 1.8;
-  ctx.beginPath();
-  ctx.arc(-4, 0, 4.4, -0.9, 0.9);
-  ctx.stroke();
-
-  // Heat-scorch flash ring if skimming extreme thermal zone.
-  if (ship.scorchTimer > 0) {
-    ctx.strokeStyle = 'rgba(229, 89, 52, 0.85)';
-    ctx.lineWidth = 2.5;
+  ctx.fillStyle = '#ddd3bc'; ctx.strokeStyle = '#0d1526'; ctx.lineWidth = 1.4;
+  for (const dir of [-1, 1]) {
     ctx.beginPath();
-    ctx.arc(4, 0, 23, -1.1, 1.1);
-    ctx.stroke();
+    if (cid === 'halcyon_dart') { ctx.moveTo(8, dir * 5); ctx.lineTo(-18, dir * 16); ctx.lineTo(-14, dir * 7); }
+    else if (cid === 'borealis_ark') ctx.roundRect(-14, dir * 10 - (dir > 0 ? 0 : 6), 28, 6, 2);
+    else { ctx.moveTo(16, dir * 11); ctx.lineTo(-11, dir * 16); ctx.lineTo(-16, dir * 9.5); ctx.lineTo(-3, dir * 6); }
+    ctx.closePath(); ctx.fill(); ctx.stroke();
   }
+  ctx.fillStyle = trim; ctx.fillRect(-10, -14, 12, 3.2); ctx.fillRect(-10, 10.8, 12, 3.2);
+  ctx.fillStyle = '#f5eedc';
+  ctx.beginPath(); ctx.moveTo(23, 0); ctx.lineTo(7, -7.8); ctx.lineTo(-14, -6.8); ctx.lineTo(-17, 0); ctx.lineTo(-14, 6.8); ctx.lineTo(7, 7.8); ctx.closePath(); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = accent; ctx.beginPath(); ctx.ellipse(8, 0, 6.4, 3.7, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = 'rgba(255,255,255,0.75)'; ctx.beginPath(); ctx.ellipse(9.5, -1.1, 2.4, 1.1, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = '#ffd584'; ctx.lineWidth = 1.9; ctx.beginPath(); ctx.arc(-4.5, 0, 4.8, -0.95, 0.95); ctx.stroke();
 
+  if (ship.scorchTimer > 0) {
+    ctx.strokeStyle = 'rgba(255,122,61,0.92)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(5, 0, 24, -1.15, 1.15); ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,224,152,0.72)'; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.arc(5, 0, 26, -0.9, 0.9); ctx.stroke();
+  }
   ctx.restore();
 }
 
-// Six-wheeled Aegis planetary surface rover with articulated headlamp & drill turret.
 export function drawSurfaceRover(ctx, rover, time) {
-  ctx.save();
-  ctx.translate(rover.x, rover.y);
-
-  // Headlamp cone ahead of rover aim.
-  ctx.save();
-  ctx.rotate(rover.aimAngle);
-  const beam = ctx.createRadialGradient(12, 0, 6, 85, 0, 140);
-  beam.addColorStop(0, 'rgba(255, 240, 194, 0.28)');
-  beam.addColorStop(1, 'rgba(255, 240, 194, 0)');
-  ctx.fillStyle = beam;
-  ctx.beginPath();
-  ctx.moveTo(10, 0);
-  ctx.arc(10, 0, 145, -0.42, 0.42);
-  ctx.closePath();
-  ctx.fill();
+  ctx.save(); ctx.translate(rover.x, rover.y);
+  ctx.save(); ctx.rotate(rover.aimAngle);
+  const beam = ctx.createRadialGradient(16, 0, 8, 125, 0, 200);
+  beam.addColorStop(0, 'rgba(255,244,202,0.34)'); beam.addColorStop(0.55, 'rgba(255,244,202,0.1)'); beam.addColorStop(1, 'rgba(255,244,202,0)');
+  ctx.fillStyle = beam; ctx.beginPath(); ctx.moveTo(14, 0); ctx.arc(14, 0, 205, -0.44, 0.44); ctx.closePath(); ctx.fill();
   ctx.restore();
 
-  // Rover chassis rotated to travel heading.
-  ctx.save();
-  ctx.rotate(rover.angle);
-
-  // Six rugged bogie wheels.
-  ctx.fillStyle = '#182030';
-  ctx.strokeStyle = '#6f87a6';
-  ctx.lineWidth = 1.2;
-  const wheelXs = [-12, 0, 12];
-  for (const wx of wheelXs) {
-    ctx.fillRect(wx - 4, -15, 8, 5);
-    ctx.strokeRect(wx - 4, -15, 8, 5);
-    ctx.fillRect(wx - 4, 10, 8, 5);
-    ctx.strokeRect(wx - 4, 10, 8, 5);
-  }
-
-  // Armored ceramic chassis.
-  ctx.fillStyle = '#f2ead8';
-  ctx.strokeStyle = '#101829';
-  ctx.lineWidth = 1.6;
-  ctx.beginPath();
-  ctx.roundRect(-16, -10, 32, 20, 5);
-  ctx.fill();
-  ctx.stroke();
-
-  // Brass cargo rack & solar deck.
-  ctx.fillStyle = '#e8a849';
-  ctx.fillRect(-13, -7, 13, 14);
-  ctx.fillStyle = '#3ec6c6';
-  ctx.fillRect(4, -6, 8, 12);
+  ctx.fillStyle = 'rgba(4,8,16,0.5)'; ctx.beginPath(); ctx.ellipse(6, 9, 32, 21, rover.angle, 0, Math.PI * 2); ctx.fill();
+  ctx.save(); ctx.rotate(rover.angle); ctx.scale(1.52, 1.52);
+  ctx.strokeStyle = '#6f87a6'; ctx.lineWidth = 1.4; ctx.fillStyle = '#151d2e';
+  for (const wx of [-12, 0, 12]) { ctx.fillRect(wx - 4.2, -16, 8.4, 5.2); ctx.strokeRect(wx - 4.2, -16, 8.4, 5.2); ctx.fillRect(wx - 4.2, 10.8, 8.4, 5.2); ctx.strokeRect(wx - 4.2, 10.8, 8.4, 5.2); }
+  ctx.fillStyle = '#f5eedc'; ctx.strokeStyle = '#0e1628'; ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.roundRect(-16, -10.5, 32, 21, 5); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#e8a849'; ctx.fillRect(-13, -7.5, 13, 15);
+  ctx.fillStyle = '#3ec6c6'; ctx.beginPath(); ctx.roundRect(3, -6.5, 9, 13, 2); ctx.fill();
+  ctx.fillStyle = 'rgba(255,255,255,0.65)'; ctx.fillRect(7, -4.5, 3, 5);
   ctx.restore();
 
-  // Rotating core-drill turret & laser beam.
-  ctx.save();
-  ctx.rotate(rover.aimAngle);
-  ctx.fillStyle = '#25334a';
-  ctx.beginPath();
-  ctx.arc(0, 0, 6.5, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.strokeStyle = '#ffd17a';
-  ctx.lineWidth = 2.6;
-  ctx.beginPath();
-  ctx.moveTo(4, 0);
-  ctx.lineTo(18, 0);
-  ctx.stroke();
+  ctx.save(); ctx.rotate(rover.aimAngle);
+  circ(ctx, 0, 0, 9.5, '#22314a', '#0c1322', 1.5);
+  ctx.strokeStyle = '#ffd584'; ctx.lineWidth = 3.6; ctx.beginPath(); ctx.moveTo(6, 0); ctx.lineTo(26, 0); ctx.stroke();
   ctx.restore();
 
-  // Active core-drill beam locked onto target node.
   if (rover.drilling && rover.drillTarget) {
-    const tx = rover.drillTarget.x - rover.x;
-    const ty = rover.drillTarget.y - rover.y;
-    const pulse = 3 + Math.sin(time * 36) * 1.4;
-    ctx.strokeStyle = 'rgba(122, 240, 232, 0.45)';
-    ctx.lineWidth = pulse + 4;
-    ctx.beginPath();
-    ctx.moveTo(0, 0);
-    ctx.lineTo(tx, ty);
-    ctx.stroke();
-
-    ctx.strokeStyle = '#fff6d6';
-    ctx.lineWidth = 2.2;
-    ctx.beginPath();
-    ctx.moveTo(0, 0);
-    ctx.lineTo(tx, ty);
-    ctx.stroke();
+    const tx = rover.drillTarget.x - rover.x, ty = rover.drillTarget.y - rover.y;
+    ctx.strokeStyle = 'rgba(122,242,234,0.45)'; ctx.lineWidth = 10 + Math.sin(time * 38) * 1.6; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(tx, ty); ctx.stroke();
+    ctx.strokeStyle = '#fff9de'; ctx.lineWidth = 2.8; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(tx, ty); ctx.stroke();
+    const fl = ctx.createRadialGradient(tx, ty, 2, tx, ty, 22);
+    fl.addColorStop(0, 'rgba(255,252,230,0.95)'); fl.addColorStop(0.5, 'rgba(122,242,234,0.55)'); fl.addColorStop(1, 'rgba(0,0,0,0)');
+    circ(ctx, tx, ty, 22, fl);
   }
-
   ctx.restore();
 }
 
 export function drawLanderPad(ctx, lander, time) {
-  ctx.save();
-  ctx.translate(lander.x, lander.y);
-
-  // Pulsing extraction beacon ring.
-  const pulse = 0.5 + 0.5 * Math.sin(time * 3.2);
-  ctx.strokeStyle = `rgba(87, 204, 153, ${0.35 + pulse * 0.35})`;
-  ctx.lineWidth = 2.2;
-  ctx.setLineDash([8, 6]);
-  ctx.beginPath();
-  ctx.arc(0, 0, lander.radius + 16, 0, Math.PI * 2);
-  ctx.stroke();
-  ctx.setLineDash([]);
-
-  // Four landing struts.
-  ctx.strokeStyle = '#b7b3a8';
-  ctx.lineWidth = 3.2;
+  ctx.save(); ctx.translate(lander.x, lander.y);
+  ctx.setLineDash([10, 7]); circ(ctx, 0, 0, lander.radius + 22, null, `rgba(87,204,153,${0.42 + (0.5 + 0.5 * Math.sin(time * 3.2)) * 0.36})`, 2.6); ctx.setLineDash([]);
+  ctx.fillStyle = 'rgba(4,8,16,0.46)'; ctx.beginPath(); ctx.ellipse(9, 11, 34, 28, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = '#c4c9d4'; ctx.lineWidth = 4;
   for (let i = 0; i < 4; i += 1) {
     const a = (i * Math.PI) / 2 + Math.PI / 4;
-    ctx.beginPath();
-    ctx.moveTo(0, 0);
-    ctx.lineTo(Math.cos(a) * 28, Math.sin(a) * 28);
-    ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(Math.cos(a) * 36, Math.sin(a) * 36); ctx.stroke();
+    circ(ctx, Math.cos(a) * 38, Math.sin(a) * 38, 6, '#31425a');
   }
-
-  // Octagonal brass descent stage.
-  ctx.fillStyle = '#e8a849';
-  ctx.strokeStyle = '#121a2b';
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.arc(0, 0, 18, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.stroke();
-
-  ctx.fillStyle = '#f2ead8';
-  ctx.beginPath();
-  ctx.arc(0, 0, 9.5, 0, Math.PI * 2);
-  ctx.fill();
-
-  ctx.fillStyle = '#57cc99';
-  ctx.font = 'bold 11px "Trebuchet MS", sans-serif';
-  ctx.textAlign = 'center';
-  ctx.fillText('LANDER [E]', 0, 44);
+  circ(ctx, 0, 0, 23, '#e8a849', '#121a2b', 2.2); circ(ctx, 0, 0, 12, '#f5eedc'); circ(ctx, 0, 0, 5, '#57cc99');
+  ctx.font = 'bold 11.5px "DejaVu Sans Mono",monospace'; ctx.textAlign = 'center';
+  const tw = ctx.measureText('LANDER PAD [E]').width;
+  ctx.fillStyle = 'rgba(7,11,23,0.85)'; ctx.beginPath(); ctx.roundRect(-tw * 0.5 - 8, 44, tw + 16, 19, 4); ctx.fill();
+  ctx.fillStyle = '#57cc99'; ctx.fillText('LANDER PAD [E]', 0, 57);
   ctx.restore();
 }
 
-function hexToRgb(hex) {
-  const clean = hex.replace('#', '');
-  const n = parseInt(clean, 16);
-  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
-}
+function hexToRgb(hex) { const n = parseInt(hex.replace('#', ''), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; }
