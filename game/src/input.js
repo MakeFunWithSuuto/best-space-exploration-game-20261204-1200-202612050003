@@ -1,53 +1,140 @@
-// Keyboard and pointer input. Held keys give a steering direction; one-shot presses (start or
-// restart, pause) are queued as bit flags and taken once by the loop, so a press between two
-// frames is never lost and never counted twice.
+// Unified keyboard and mouse input controller with clickable HUD hit-testing
+// and world-coordinate cursor projection for both orbital flight and rover surveys.
 
-export const ACTION_CONFIRM = 1;
-export const ACTION_PAUSE = 2;
+import { ROVER_SPEC, SCREEN, VIEW } from './config.js';
 
-const LEFT = new Set(['ArrowLeft', 'KeyA']);
-const RIGHT = new Set(['ArrowRight', 'KeyD']);
-const CONFIRM = new Set(['Space', 'Enter']);
-const PAUSE = new Set(['KeyP', 'Escape']);
+export function createInputController(canvas, world, onAction) {
+  const keys = new Set();
+  const pointer = { x: VIEW.width * 0.5, y: VIEW.height * 0.5, down: false, rightDown: false };
+  let buttons = [];
 
-export function createInput(target) {
-  let left = false;
-  let right = false;
-  let actions = 0;
+  function toLogical(clientX, clientY) {
+    const rect = canvas.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return { x: 0, y: 0 };
+    return {
+      x: ((clientX - rect.left) / rect.width) * VIEW.width,
+      y: ((clientY - rect.top) / rect.height) * VIEW.height,
+    };
+  }
 
-  window.addEventListener('keydown', (event) => {
-    if (LEFT.has(event.code)) left = true;
-    else if (RIGHT.has(event.code)) right = true;
-    else if (CONFIRM.has(event.code)) {
-      if (!event.repeat) actions |= ACTION_CONFIRM;
-    } else if (PAUSE.has(event.code)) {
-      if (!event.repeat) actions |= ACTION_PAUSE;
-    } else return;
-    event.preventDefault();
-  });
-  window.addEventListener('keyup', (event) => {
-    if (LEFT.has(event.code)) left = false;
-    else if (RIGHT.has(event.code)) right = false;
-  });
-  // A key released while the tab is hidden never sends keyup: let go of everything on blur.
-  window.addEventListener('blur', () => {
-    left = false;
-    right = false;
-  });
-  target.addEventListener('pointerdown', () => {
-    actions |= ACTION_CONFIRM;
-  });
+  function screenToWorld(sx, sy) {
+    const z = world.camera.zoom || 1;
+    return {
+      x: world.camera.x + (sx - VIEW.width * 0.5) / z,
+      y: world.camera.y + (sy - VIEW.height * 0.5) / z,
+    };
+  }
+
+  function screenToSurface(sx, sy) {
+    const ox = (VIEW.width - ROVER_SPEC.arenaWidth) * 0.5;
+    const oy = (VIEW.height - ROVER_SPEC.arenaHeight) * 0.5 + 10;
+    return { x: sx - ox, y: sy - oy };
+  }
+
+  function handleKeyDown(e) {
+    const code = e.code;
+    if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'Tab'].includes(code)) {
+      e.preventDefault();
+    }
+    keys.add(code);
+
+    if (e.repeat) return;
+
+    if (world.screen === SCREEN.TITLE && (code === 'Enter' || code === 'Space')) {
+      onAction('launch');
+      return;
+    }
+    if (code === 'Space') onAction('scan');
+    else if (code === 'KeyE' || code === 'Enter') onAction('interact');
+    else if (code === 'Tab') onAction('toggle_map');
+    else if (code === 'KeyU') onAction('toggle_refit');
+    else if (code === 'KeyL') onAction('toggle_codex');
+    else if (code === 'KeyM') onAction('toggle_mute');
+    else if (code === 'KeyR' && world.screen === SCREEN.COMPLETE) onAction('restart');
+    else if (code === 'Escape') onAction('close_overlay');
+  }
+
+  function handleKeyUp(e) {
+    keys.delete(e.code);
+  }
+
+  function handlePointerMove(e) {
+    const pt = toLogical(e.clientX, e.clientY);
+    pointer.x = pt.x;
+    pointer.y = pt.y;
+  }
+
+  function handlePointerDown(e) {
+    canvas.focus();
+    const pt = toLogical(e.clientX, e.clientY);
+    pointer.x = pt.x;
+    pointer.y = pt.y;
+
+    if (e.button === 2) {
+      pointer.rightDown = true;
+      onAction('scan');
+      return;
+    }
+
+    // Check clickable HUD buttons first.
+    for (let i = buttons.length - 1; i >= 0; i -= 1) {
+      const b = buttons[i];
+      if (pt.x >= b.x && pt.x <= b.x + b.w && pt.y >= b.y && pt.y <= b.y + b.h) {
+        onAction(b.action, b.payload);
+        return;
+      }
+    }
+
+    if (world.screen === SCREEN.STARMAP) {
+      onAction('map_click', pt);
+      return;
+    }
+
+    pointer.down = true;
+  }
+
+  function handlePointerUp(e) {
+    if (e.button === 2) pointer.rightDown = false;
+    else pointer.down = false;
+  }
+
+  function handleContextMenu(e) {
+    e.preventDefault();
+  }
+
+  window.addEventListener('keydown', handleKeyDown);
+  window.addEventListener('keyup', handleKeyUp);
+  canvas.addEventListener('pointermove', handlePointerMove);
+  canvas.addEventListener('pointerdown', handlePointerDown);
+  window.addEventListener('pointerup', handlePointerUp);
+  canvas.addEventListener('contextmenu', handleContextMenu);
 
   return {
-    /** -1 for left, 1 for right, 0 for neither or both. */
-    direction() {
-      return (right ? 1 : 0) - (left ? 1 : 0);
+    setButtons(list) {
+      buttons = list;
     },
-    /** The one-shot presses since the last call, as ACTION_* flags. */
-    takeActions() {
-      const taken = actions;
-      actions = 0;
-      return taken;
+    getPointer() {
+      return pointer;
+    },
+    sample() {
+      return {
+        thrust: keys.has('KeyW') || keys.has('ArrowUp'),
+        brake: keys.has('KeyS') || keys.has('ArrowDown'),
+        left: keys.has('KeyA') || keys.has('ArrowLeft'),
+        right: keys.has('KeyD') || keys.has('ArrowRight'),
+        drill: keys.has('KeyF'),
+        mouseThrust: pointer.down,
+        aimWorld: screenToWorld(pointer.x, pointer.y),
+        surfaceMouse: screenToSurface(pointer.x, pointer.y),
+      };
+    },
+    destroy() {
+      window.removeEventListener('keydown', handleKeyDown);
+      window.removeEventListener('keyup', handleKeyUp);
+      canvas.removeEventListener('pointermove', handlePointerMove);
+      canvas.removeEventListener('pointerdown', handlePointerDown);
+      window.removeEventListener('pointerup', handlePointerUp);
+      canvas.removeEventListener('contextmenu', handleContextMenu);
     },
   };
 }

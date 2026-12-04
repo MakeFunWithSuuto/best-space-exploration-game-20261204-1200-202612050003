@@ -1,61 +1,161 @@
-// Every tuning number and colour in one place. The playfield is a fixed 1280x720 logical area;
-// the renderer scales it to the window, so no rule below depends on the screen size.
+// Tunable simulation parameters, sector definitions, celestial cartography palette,
+// and vehicle specs for KEPLER DRIFT: The Slingshot Survey.
 
-export const FIELD = { width: 1280, height: 720, groundY: 664 };
-
-/** The simulation's fixed step, in seconds: 60 updates a second whatever the display's rate. */
 export const STEP = 1 / 60;
-
-export const PLAYER = {
-  width: 72,
-  height: 24,
-  speed: 560,
-  invulnerable: 1.5,
-};
-
-export const LIVES = 3;
-
-export const BLOCK = {
-  minWidth: 40,
-  maxWidth: 110,
-  height: 36,
-  speed: 240,
-  speedPerLevel: 30,
-  speedJitter: 90,
-  interval: 0.55,
-  intervalScale: 0.88,
-  minInterval: 0.14,
-  dodgePoints: 1,
-};
-
-export const COIN = {
-  size: 24,
-  speed: 190,
-  speedPerLevel: 14,
-  interval: 1.4,
-  intervalJitter: 0.8,
-  points: 10,
-};
-
-/** Seconds of play per level, and the last level: speeds and spawn rates stop growing there. */
-export const LEVEL = { seconds: 12, max: 12 };
-
-/** How many falling things can exist at once; the pool is allocated once, at boot. */
-export const POOL_SIZE = 64;
+export const VIEW = { width: 1280, height: 720 };
+export const GALAXY_RADIUS = 4600;
 
 export const PALETTE = {
-  backdrop: '#11141b',
-  sky: '#1b1f2a',
-  ground: '#2a3040',
-  player: '#4fc3f7',
-  block: '#e5534b',
-  coin: '#f2c94c',
-  panel: '#252b38',
-  text: '#eef1f5',
-  muted: '#8b93a3',
+  voidDeep: '#070b17',
+  voidMid: '#0d1529',
+  panelBg: 'rgba(10, 16, 30, 0.86)',
+  panelSolid: '#0c1426',
+  panelBorder: 'rgba(232, 168, 73, 0.38)',
+  panelRule: 'rgba(242, 234, 216, 0.14)',
+  ivory: '#f2ead8',
+  ivoryMuted: '#b7b3a8',
+  brass: '#e8a849',
+  brassBright: '#ffd17a',
+  teal: '#3ec6c6',
+  tealGlow: '#7af0e8',
+  emerald: '#57cc99',
+  coral: '#e55934',
+  crimson: '#ff4d4d',
+  violet: '#a78bfa',
+  amber: '#f59e0b',
 };
 
-export const FONT = 'system-ui, -apple-system, "Segoe UI", sans-serif';
+export const SECTORS = [
+  {
+    id: 0,
+    code: 'I',
+    name: 'Aethel Reach',
+    subtitle: 'Home Waystation & Inner Moons',
+    minRadius: 0,
+    maxRadius: 1150,
+    rewardMult: 1.0,
+    hazardLevel: 1,
+    tint: '#233b63',
+    accent: '#57cc99',
+  },
+  {
+    id: 1,
+    code: 'II',
+    name: 'Amber Rift',
+    subtitle: 'Ringed Giants & Cryo Plumes',
+    minRadius: 1150,
+    maxRadius: 2100,
+    rewardMult: 1.45,
+    hazardLevel: 2,
+    tint: '#4a3122',
+    accent: '#e8a849',
+  },
+  {
+    id: 2,
+    code: 'III',
+    name: 'Cobalt Nebula',
+    subtitle: 'Ion Currents & Derelict Shoals',
+    minRadius: 2100,
+    maxRadius: 3050,
+    rewardMult: 1.9,
+    hazardLevel: 3,
+    tint: '#18374a',
+    accent: '#3ec6c6',
+  },
+  {
+    id: 3,
+    code: 'IV',
+    name: 'Cinder Verge',
+    subtitle: 'Binary Embers & Magma Forges',
+    minRadius: 3050,
+    maxRadius: 3900,
+    rewardMult: 2.45,
+    hazardLevel: 4,
+    tint: '#471f24',
+    accent: '#e55934',
+  },
+  {
+    id: 4,
+    code: 'V',
+    name: 'Abyssal Core',
+    subtitle: 'The Helios Heart Singularity',
+    minRadius: 3900,
+    maxRadius: 4600,
+    rewardMult: 3.2,
+    hazardLevel: 5,
+    tint: '#2d1c47',
+    accent: '#ffd17a',
+  },
+];
 
-/** Where the best score is kept between visits (this browser only). */
-export const BEST_KEY = 'block-dodger.best';
+export const SHIP_SPEC = {
+  maxFuel: 100,
+  maxHull: 100,
+  baseTimeLimit: 360,
+  thrustAccel: 340,
+  reverseAccel: 190,
+  turnSpeed: 3.7,
+  linearDrag: 0.14,
+  maxSpeed: 540,
+  fuelBurnRate: 7.4,
+  rcsBurnRate: 1.8,
+  scanRadius: 560,
+  scanCooldown: 1.4,
+  scanFuelCost: 2.5,
+  slingshotMinSpeed: 130,
+  slingshotFuelBase: 14,
+  slingshotResonanceGain: 0.45,
+  maxResonance: 3.0,
+  dockRadiusPadding: 84,
+  landRadiusPadding: 68,
+};
+
+export const ROVER_SPEC = {
+  arenaWidth: 1120,
+  arenaHeight: 620,
+  maxSpeed: 215,
+  accel: 540,
+  drag: 4.2,
+  maxOxygen: 100,
+  oxygenDrain: 2.6,
+  drillRange: 138,
+  drillRate: 58,
+  pingRadius: 340,
+};
+
+export const GAME_MODES = [
+  {
+    id: 'expedition',
+    label: 'Expedition',
+    summary: 'Chart 6+ sites or reach Helios Heart, then return to Waystation Aethel.',
+    timeScale: 1.0,
+    fuelScale: 1.0,
+    hazardScale: 1.0,
+  },
+  {
+    id: 'ironman',
+    label: 'Deep Core Run',
+    summary: 'Tighter fuel & oxygen budget; 1.5x cartographic score multiplier.',
+    timeScale: 0.78,
+    fuelScale: 0.82,
+    hazardScale: 1.25,
+  },
+  {
+    id: 'free',
+    label: 'Free Charting',
+    summary: 'Extended oxygen clock to survey every world and relic at your pace.',
+    timeScale: 2.4,
+    fuelScale: 1.35,
+    hazardScale: 0.75,
+  },
+];
+
+export const SCREEN = {
+  TITLE: 'title',
+  SPACE: 'space',
+  SURFACE: 'surface',
+  STARMAP: 'starmap',
+  REFIT: 'refit',
+  CODEX: 'codex',
+  COMPLETE: 'complete',
+};
